@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1d2433; --muted:#5b6478; --line:#c9cfdb; --tiktok:#111827; --shopee:#ee4d2d; --ok:#17784a; --warn:#b45309; --bad:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Outfit, Arial, sans-serif; color: var(--ink); background:#fff; }
+  .wrap { max-width: 440px; margin: 0 auto; padding: 24px 22px 32px; }
+  .band { height: 6px; background: var(--brand-color, var(--ink)); }
+  .platform { font-weight: 600; font-size: 15px; color: var(--brand-color); margin: 0; }
+  .sid { font-size: 30px; font-weight: 600; letter-spacing: .02em; font-variant-numeric: tabular-nums;
+         word-break: break-all; margin: 2px 0 6px; }
+  .check { font-size: 14px; margin: 0 0 20px; }
+  .check.ok { color: var(--ok); } .check.warn { color: var(--warn); }
+  .prev { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 4px 0 4px 10px; margin: 0 0 20px; }
+  label { display:block; font-size: 14px; font-weight: 500; margin: 14px 0 6px; }
+  input { width:100%; font: inherit; font-size: 16px; padding: 10px 12px; border:1px solid var(--line); border-radius: 8px; }
+  input:focus-visible, button:focus-visible { outline: 3px solid #93b4ff; outline-offset: 1px; }
+  .opt { font-weight: 400; color: var(--muted); }
+  button { width:100%; margin-top: 22px; padding: 13px; font: inherit; font-size: 16px; font-weight: 600;
+           border: 0; border-radius: 8px; background: var(--ink); color:#fff; cursor:pointer; }
+  button[disabled] { opacity: .5; cursor: wait; }
+  .msg { margin-top: 16px; font-size: 15px; }
+  .msg.err { color: var(--bad); } .msg.warn { color: var(--warn); }
+  .done { text-align:center; padding: 40px 0 10px; }
+  .done h2 { font-size: 24px; font-weight: 600; margin: 0 0 8px; color: var(--ok); }
+  .done p { color: var(--muted); margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="band" id="band"></div>
+<div class="wrap" id="app"></div>
+
+<script>
+  var CTX = <?!= ctx ?>;
+  var app = document.getElementById('app');
+  var color = CTX.platform === 'Shopee' ? 'var(--shopee)' : 'var(--tiktok)';
+  document.documentElement.style.setProperty('--brand-color', color);
+
+  function el(tag, attrs, text) {
+    var e = document.createElement(tag);
+    for (var k in (attrs || {})) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function datalist(id, items) {
+    var d = el('datalist', { id: id });
+    items.forEach(function (v) { d.appendChild(el('option', { value: v })); });
+    return d;
+  }
+
+  function render() {
+    app.innerHTML = '';
+    app.appendChild(el('p', { 'class': 'platform' }, CTX.platform + ' session ID'));
+    app.appendChild(el('p', { 'class': 'sid' }, CTX.id));
+    var ok = CTX.idCheck === 'OK';
+    app.appendChild(el('p', { 'class': 'check ' + (ok ? 'ok' : 'warn') },
+      ok ? 'Format looks right.' : 'This ID does not match the usual ' + CTX.platform + ' format. Check you are on the right dashboard before logging.'));
+
+    if (CTX.previous.length) {
+      var last = CTX.previous[CTX.previous.length - 1];
+      app.appendChild(el('p', { 'class': 'prev' },
+        'Already logged ' + CTX.previous.length + ' time(s) for this session. Last: ' + last.host + ' at ' + last.at + '.'));
+    }
+
+    app.appendChild(el('label', { 'for': 'brand' }, 'Brand'));
+    app.appendChild(el('input', { id: 'brand', list: 'brands', value: CTX.defaultBrand, autocomplete: 'off', required: '' }));
+    app.appendChild(datalist('brands', CTX.brands));
+
+    app.appendChild(el('label', { 'for': 'host' }, 'Host'));
+    app.appendChild(el('input', { id: 'host', list: 'hosts', value: CTX.defaultHost, autocomplete: 'off', required: '' }));
+    app.appendChild(datalist('hosts', CTX.hosts));
+
+    var nl = el('label', { 'for': 'note' }, 'Note ');
+    nl.appendChild(el('span', { 'class': 'opt' }, '(optional)'));
+    app.appendChild(nl);
+    app.appendChild(el('input', { id: 'note', autocomplete: 'off', placeholder: 'e.g. shift handover 12:00' }));
+
+    var btn = el('button', { id: 'go', type: 'button' }, 'Log session');
+    btn.onclick = function () { submit(false); };
+    app.appendChild(btn);
+    app.appendChild(el('div', { id: 'msg', 'class': 'msg', role: 'status' }));
+    document.getElementById(CTX.defaultBrand ? 'host' : 'brand').focus();
+  }
+
+  function submit(confirmDuplicate) {
+    var brand = document.getElementById('brand').value.trim();
+    var host = document.getElementById('host').value.trim();
+    var msg = document.getElementById('msg');
+    var btn = document.getElementById('go');
+    if (!brand || !host) { msg.className = 'msg err'; msg.textContent = 'Fill in both brand and host.'; return; }
+    btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Logging…';
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.disabled = false;
+        if (res.status === 'duplicate') {
+          msg.className = 'msg warn';
+          msg.textContent = host + ' already logged this session at ' + res.previousAt + '. ';
+          var again = el('button', { type: 'button' }, 'Log it again anyway');
+          again.onclick = function () { submit(true); };
+          msg.appendChild(again);
+          return;
+        }
+        app.innerHTML = '';
+        var d = el('div', { 'class': 'done' });
+        d.appendChild(el('h2', null, 'Session logged'));
+        d.appendChild(el('p', null, CTX.platform + ' ' + CTX.id));
+        d.appendChild(el('p', null, brand + ', hosted by ' + host + ', at ' + res.at));
+        d.appendChild(el('p', { style: 'margin-top:18px' }, 'You can close this window.'));
+        app.appendChild(d);
+      })
+      .withFailureHandler(function (err) {
+        btn.disabled = false; msg.className = 'msg err';
+        msg.textContent = 'Not logged: ' + (err && err.message ? err.message : err);
+      })
+      .submitLog({ platform: CTX.platform, id: CTX.id, brand: brand, host: host,
+                   note: document.getElementById('note').value, url: CTX.url,
+                   confirmDuplicate: !!confirmDuplicate });
+  }
+
+  render();
+</script>
+</body>
+</html>
