@@ -6,7 +6,7 @@ A one-click bookmarklet that pulls the livestream/session ID from a **Shopee Liv
 1. Click the bookmark while on a live dashboard. It reads only the page URL (no background requests).
 ![Bookmarklet in the bookmarks bar](screenshots/Bookmarklet.png)
 2. A small window opens (Apps Script web app) showing the detected ID, with a format check.
-![Log session popup](screenshots/Log-page.png)
+![Log session popup](screenshots/LS-Log-page.png)
 3. Confirm brand and host, then **Log session**. One row is appended to your sheet; repeats within 3 hours are flagged.
 
 Supported URLs:
