@@ -2,6 +2,10 @@
 
 A one-click bookmarklet that pulls the livestream/session ID from a **Shopee Live** or **TikTok Shop LIVE** dashboard and logs it, with brand and host, to a Google Sheet. Useful when several people host sessions on the same account and you need to tie performance back to a specific session and host.
 
+## Documentation
+- [Product Requirements Document](docs/PRD.md)
+- [Technical Specification](docs/SPECIFICATION.md)
+
 ## How it works
 1. Click the bookmark while on a live dashboard. It reads only the page URL (no background requests).
 ![Bookmarklet in the bookmarks bar](screenshots/Bookmarklet.png)
